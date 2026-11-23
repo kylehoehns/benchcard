@@ -1,9 +1,9 @@
 {
   "url": "https://benchcard.app/",
   "formFactor": "mobile",
-  "fetchTime": "2026-11-16T17:29:57.095Z",
+  "fetchTime": "2026-11-23T19:30:59.605Z",
   "lighthouseVersion": "12.8.2",
-  "performance": 75,
+  "performance": 95,
   "accessibility": 100,
   "bestPractices": 82,
   "seo": 100
