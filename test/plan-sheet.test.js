@@ -33,13 +33,22 @@ test('ruleComplete: cap needs a player and a whole number 0-40', () => {
   assert.equal(S.ruleComplete('cap', {}), false, 'empty draft');
 });
 
-test('ruleComplete: together, apart and one-of-two-on need two different players', () => {
-  for (const kind of ['together', 'apart', 'keepon']) {
+test('ruleComplete: together and apart need two different players', () => {
+  for (const kind of ['together', 'apart']) {
     assert.equal(S.ruleComplete(kind, { a: 'p0', b: 'p0' }), false, `${kind}: same player twice`);
     assert.equal(S.ruleComplete(kind, { a: 'p0' }), false, `${kind}: only one player`);
     assert.equal(S.ruleComplete(kind, {}), false, `${kind}: empty draft`);
     assert.equal(S.ruleComplete(kind, { a: 'p0', b: 'p1' }), true, `${kind}: two different players`);
   }
+});
+
+test('ruleComplete: One of these on needs 2 to 5 different players', () => {
+  assert.equal(S.ruleComplete('keepon', {}), false, 'empty draft');
+  assert.equal(S.ruleComplete('keepon', { ids: ['p0'] }), false, 'one');
+  assert.equal(S.ruleComplete('keepon', { ids: ['p0', 'p0'] }), false, 'same player twice');
+  assert.equal(S.ruleComplete('keepon', { ids: ['p0', 'p1'] }), true, 'two');
+  assert.equal(S.ruleComplete('keepon', { ids: ['p0', 'p1', 'p2', 'p3', 'p4'] }), true, 'five');
+  assert.equal(S.ruleComplete('keepon', { ids: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5'] }), false, 'six');
 });
 
 test('ruleComplete: starting five and Starts the last period need 1-5 players', () => {

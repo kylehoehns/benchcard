@@ -18,7 +18,7 @@ import { icon } from './icons.js';
 import { el, $, clone } from './dom.js';
 import { fmtMinutes, periodNoun, isAlways } from './engine.js';
 import { playsInDetail, state, game, byId, plans, seasonAdjust, availIds, team, copySources, copySetup,
-         ruleItems, runHint, benchPlatoonHint, removeRule, ruleComplete, replaceRule, pairInList, keepOnList, minutesBucket,
+         ruleItems, runHint, benchPlatoonHint, removeRule, ruleComplete, replaceRule, pairInList, keepOnList, sameGroupAs, minutesBucket,
          changedRuleToast, removedRuleToast, suppressRotationOffer,
          dayIsToday, makeUpOffers, makeUpShown, makeUpOf, setMakeUp } from './state.js';
 import { pickFive } from './pills.js';
@@ -288,6 +288,7 @@ export function renderSeasonAdjust() {
  * a second `ruleItems(g)` scan per stepper tap would be pure waste. */
 function itemFor(items, ident) {
   if (ident.id != null) return items.find(i => i.kind === ident.kind && i.id === ident.id);
+  if (ident.ids) return items.find(i => i.kind === ident.kind && i.ids && sameGroupAs(ident.ids)(i.ids));
   if (ident.pair) {
     return items.find(i => i.kind === ident.kind && i.pair
       && i.pair[0] === ident.pair[0] && i.pair[1] === ident.pair[1]);
@@ -302,8 +303,9 @@ function draftFrom(item) {
   switch (item.kind) {
     case 'minimum': case 'cap':
       return { kind: item.kind, id: item.id, minutes: minutesBucket(c, item.kind)[item.id] };
-    case 'together': case 'apart': case 'keepon':
+    case 'together': case 'apart':
       return { kind: item.kind, a: item.pair[0], b: item.pair[1], always: item.kind === 'together' && isAlways(item.pair) };
+    case 'keepon': return { kind: 'keepon', ids: [...item.ids] };
     case 'starts': return { kind: 'starts', ids: [...c.openingFive] };
     case 'lastq': return { kind: 'lastq', ids: [...c.lastPeriodFive] };
     case 'rest': return { kind: 'rest', n: c.maxConsecutive };
@@ -452,7 +454,7 @@ const KINDS = [
   ['cap', 'Plays at most'],
   ['together', 'Together'],
   ['apart', 'Apart'],
-  ['keepon', 'One of two on'],
+  ['keepon', 'One of these on'],
   ['starts', 'Starting five'],
   ['lastq', 'Starts the last period'],
 ];
@@ -462,7 +464,8 @@ const KINDS = [
 // be read as a KINDS entry by the two parsers named above)
 const KIND_GROUPS = [
   ['One player', 'minimum', 'cap'],
-  ['Two players', 'together', 'apart', 'keepon'],
+  ['Two players', 'together', 'apart'],
+  ['A group', 'keepon'],
   ['Who starts and finishes', 'starts', 'lastq'],
 ];
 
@@ -472,7 +475,7 @@ const KIND_LINES = {
   cap: () => 'The most minutes one player gets.',
   together: () => 'Two players who play well as a pair are on the floor together.',
   apart: () => 'Two players are never on the floor at the same time.',
-  keepon: () => 'One of two players is always on the floor, like your two ball handlers.',
+  keepon: () => 'At least one of these players is always on the floor, like your ball handlers.',
   starts: () => 'Who is on the floor at tip-off. Minutes stay even.',
   lastq: g => `Who is on the floor when the last ${periodNoun(g.periods)} starts.`,
 };
@@ -550,7 +553,12 @@ function kindControls(kind, draft, hooks = {}) {
     const lo = kind === 'cap' ? 0 : 1;
     grp.append(stepperRow('Minutes', () => draft.minutes, v => { draft.minutes = v; }, lo, 40, 'minutes', afterStep));
     body.append(grp);
-  } else if (kind === 'together' || kind === 'apart' || kind === 'keepon') {
+  } else if (kind === 'keepon') {
+    body.append(pickFive(draft.ids || [], (id, on) => {
+      draft.ids = on ? [...(draft.ids || []), id] : (draft.ids || []).filter(x => x !== id);
+      onPick();
+    }, { max: 5, title: 'Pick 2 to 5' }));
+  } else if (kind === 'together' || kind === 'apart') {
     body.append(pickFive([draft.a, draft.b].filter(Boolean), (id, on) => {
       if (on) { if (!draft.a) draft.a = id; else if (!draft.b) draft.b = id; }
       else if (draft.a === id) { draft.a = draft.b; draft.b = null; }
@@ -644,7 +652,11 @@ function commitAddRule() {
     case 'cap': c.maxMinutes[draft.id] = draft.minutes; break;
     case 'together': setTogether(c.pairs, draft.a, draft.b, draft.always === true); break;
     case 'apart': addPairOnce(c.avoids, draft.a, draft.b); break;
-    case 'keepon': addPairOnce(keepOnList(c), draft.a, draft.b); break;
+    case 'keepon': {
+      const list = keepOnList(c);
+      if (!list.some(sameGroupAs(draft.ids))) list.push([...draft.ids]);
+      break;
+    }
     case 'starts': c.openingFive = [...draft.ids]; break;
     case 'lastq': c.lastPeriodFive = [...draft.ids]; break;
     default: return;

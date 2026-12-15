@@ -15,7 +15,7 @@
 const LONG = ['Alexandria Montgomery-Okafor', 'Bartholomew Castellanos-Reyes'];
 
 // the label of each kind, as Add a rule paints it (app/rules.js KINDS)
-const KIND_LABELS = ['Plays at least', 'Plays at most', 'Together', 'Apart', 'One of two on', 'Starting five', 'Starts the last period'];
+const KIND_LABELS = ['Plays at least', 'Plays at most', 'Together', 'Apart', 'One of these on', 'Starting five', 'Starts the last period'];
 
 const NAME_LONG = `const st = await import('/state.js');
     window.__names568 = [st.byId('p1').name, st.byId('p2').name];

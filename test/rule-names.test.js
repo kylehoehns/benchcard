@@ -14,7 +14,7 @@ import { avoidRegexes, appCopy } from './glossary.js';
    literal plus index.html's `<body>` text -- one shared home, `appCopy()` in
    test/glossary.js, so this guard and test/one-name.test.js read the same
    files the same way rather than each walking the tree on its own. */
-const TERMS = ['Together', 'Apart', 'One of two on'];
+const TERMS = ['Together', 'Apart', 'One of these on'];
 
 /* Two phrases are dropped from the three terms' `_Avoid_` lists, each for a
    reason a grep against this tree, not a guess, established:

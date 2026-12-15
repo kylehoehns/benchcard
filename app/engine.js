@@ -190,10 +190,17 @@ export function fmtMinutes(m) {
 }
 
 // "Reese, Jonah, Eli and Kira" -- a list a coach reads, not one a machine wrote.
-function andList(names) {
+function andList(names, word = 'and') {
   if (names.length <= 1) return names[0] || '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(', ')} ${word} ${names[names.length - 1]}`;
 }
+const orList = names => andList(names, 'or');
+
+/* #644: One of these on takes 2 to 5 players. The one answer to "is any of
+   this group on in this lineup", for every reader of `keepOnFloor`. */
+const groupOn = (group, lineup) => group.some(id => lineup.includes(id));
+/* "both" for two, "all" for three or more, so a pair's sentences stay as they were */
+const bothOrAll = group => (group.length === 2 ? 'both' : 'all');
 
 /* The one wording for a minutes spread, read by the engine's SPREAD_EVEN and
    SPREAD_FLOOR notes and by `minutesNote` (state.js), which restates them for
@@ -349,7 +356,13 @@ function normalize(constraints, availSet) {
   };
   const [keepPairs, droppedPairs] = splitPairs(c.pairs, true);
   const [keepAvoids, droppedAvoids] = splitPairs(c.avoids);
-  const [keepOnFloor, droppedKeepOn] = splitPairs(c.keepOnFloor);
+  /* a One of these on group keeps the players who are at the game, and is
+     dropped (with its original ids) once fewer than two are left */
+  const keepOnFloor = [], droppedKeepOn = [];
+  for (const group of c.keepOnFloor || []) {
+    const here = group.filter(id => availSet.has(id));
+    if (here.length >= 2) keepOnFloor.push(here); else droppedKeepOn.push([...group]);
+  }
   const filterIds = (ids) => (ids || []).filter(id => availSet.has(id));
   const targetMinutes = {};
   for (const [id, v] of Object.entries(c.targetMinutes || {})) if (availSet.has(id)) targetMinutes[id] = v;
@@ -542,19 +555,19 @@ export function analyzeFeasibility({ players, availableIds, constraints, stints,
   /* A side covers the smaller of its cap and its locked By hand number (after
      the raise); a number the coach has not locked is only a preference. */
   const lockOf = id => (c.lockedTargets.includes(id) && c.targetMinutes[id] != null ? c.targetMinutes[id] : Infinity);
-  for (const [a, b] of c.keepOnFloor) {
+  for (const group of c.keepOnFloor) {
     const capOf = id => (c.maxMinutes[id] != null ? c.maxMinutes[id] : gameMinutes);
     const side = id => Math.min(capOf(id), lockOf(id));
-    const cover = side(a) + side(b);
+    const cover = group.reduce((sum, id) => sum + side(id), 0);
     if (cover < gameMinutes) {
-      const byHand = [a, b].filter(id => lockOf(id) < capOf(id));
-      const byCap = [a, b].filter(id => capOf(id) < gameMinutes && capOf(id) <= lockOf(id));
+      const byHand = group.filter(id => lockOf(id) < capOf(id));
+      const byCap = group.filter(id => capOf(id) < gameMinutes && capOf(id) <= lockOf(id));
       const nums = byHand.length ? ` (${andList(byHand.map(id => `${label(id)} ${fmtMinutes(lockOf(id))}`))})` : '';
       const what = byHand.length && byCap.length ? `caps and By hand numbers${nums}` : byHand.length ? `By hand numbers${nums}` : 'caps';
       const fix = byHand.length && byCap.length ? 'Raise a cap, unlock a number' : byHand.length ? 'Unlock a number' : 'Raise a cap';
       err('KEEPON_UNSATISFIABLE',
-        `${label(a)} or ${label(b)} has to be on the floor at all times, but their ${what} only cover ${fmtMinutes(cover)} of the game's ${fmtMinutes(gameMinutes)} minutes. ${fix} or drop the rule.`,
-        [a, b]);
+        `${orList(group.map(label))} has to be on the floor at all times, but their ${what} only cover ${fmtMinutes(cover)} of the game's ${fmtMinutes(gameMinutes)} minutes. ${fix} or drop the rule.`,
+        group);
     }
   }
 
@@ -562,7 +575,7 @@ export function analyzeFeasibility({ players, availableIds, constraints, stints,
   for (const [a, b] of c.droppedAvoids) warn('AVOID_DROPPED', `The Apart rule for ${label(a)} and ${label(b)} is ignored: one of them is not available.`, [a, b]);
   /* Dropped rather than collapsed into "the other one plays every minute",
      which is a much bigger instruction than the coach gave. */
-  for (const [a, b] of c.droppedKeepOn) warn('KEEPON_DROPPED', `The One of two on rule for ${label(a)} and ${label(b)} is ignored: one of them is not available.`, [a, b]);
+  for (const group of c.droppedKeepOn) warn('KEEPON_DROPPED', `The One of these on rule for ${orList(group.map(label))} is ignored: fewer than two of them are available.`, group);
   for (const id of c.droppedOpening) warn('OPENING_DROPPED', `${label(id)} is set to start but is not available.`, [id]);
   for (const id of c.droppedLastPeriod) warn('LAST_PERIOD_DROPPED', `${label(id)} is set to start the last period but is not available.`, [id]);
 
@@ -641,11 +654,11 @@ export function analyzeFeasibility({ players, availableIds, constraints, stints,
   for (const [name, group] of [['starting five', c.openingFive], ['last period', c.lastPeriodFive],
                                ['closing five', c.closing ? c.closing.players : []]]) {
     if (group.length < ON_FLOOR) continue;
-    for (const [a, b] of c.keepOnFloor) {
-      if (!group.includes(a) && !group.includes(b)) {
+    for (const keep of c.keepOnFloor) {
+      if (!groupOn(keep, group)) {
         err('FORCED_GROUP_KEEPON',
-          `The ${name} is a full ${ON_FLOOR} without ${label(a)} or ${label(b)}, but you have one of them on the floor at all times. Change one of the two.`,
-          [a, b]);
+          `The ${name} is a full ${ON_FLOOR} without ${orList(keep.map(label))}, but you have one of them on the floor at all times. Change one of ${keep.length === 2 ? 'the two' : 'them'}.`,
+          keep);
       }
     }
   }
@@ -782,11 +795,12 @@ export function analyzeFeasibility({ players, availableIds, constraints, stints,
        is a contradiction. Found by fuzzing platoon, which until now had never
        been fuzzed at all. */
     c.units.forEach((u, i) => {
-      for (const [a, b] of c.keepOnFloor) {
-        if (!u.includes(a) && !u.includes(b)) {
+      for (const keep of c.keepOnFloor) {
+        if (!groupOn(keep, u)) {
+          const none = keep.length === 2 ? `neither ${label(keep[0])} nor ${label(keep[1])}` : `none of ${orList(keep.map(label))}`;
           warn('UNIT_KEEPON',
-            `Group ${i + 1} has neither ${label(a)} nor ${label(b)}, but you have one of them on the floor at all times. The group wins — drop the rule or change the group.`,
-            [a, b]);
+            `Group ${i + 1} has ${none}, but you have one of them on the floor at all times. The group wins — drop the rule or change the group.`,
+            keep);
         }
       }
       for (const [a, b] of combinations(u, 2)) {
@@ -1466,13 +1480,15 @@ export function buildOrder({ ids, stints, maxSubs, priority = {}, constraints: c
   // minutes spots k and l share, both on (`both`) or both off
   const share = (k, l, both) => stints.reduce((a, s, j) => a + (!!on(k, j) === both && !!on(l, j) === both ? s.minutes : 0), 0);
   const matrix = both => Array.from({ length: n }, (_, k) => Array.from({ length: n }, (_, l) => share(k, l, both)));
-  const together = matrix(true), bothOff = matrix(false);
+  const together = matrix(true);
   let fewestApart = Infinity;
   for (let k = 0; k < n; k++) for (let l = k + 1; l < n; l++) {
     fewestApart = Math.min(fewestApart, mins[k] + mins[l] - 2 * together[k][l]);
   }
   const pairs = list => (list || []).map(([a, b]) => [idx.get(a), idx.get(b)]).filter(([a, b]) => a != null && b != null && a !== b);
-  const avoids = pairs(c.avoids), glued = pairs(c.pairs), oneOf = pairs(c.keepOnFloor);
+  const avoids = pairs(c.avoids), glued = pairs(c.pairs);
+  // each One of these on group as spot-list indices, kids the order does not hold left out
+  const oneOf = (c.keepOnFloor || []).map(g => g.map(id => idx.get(id)).filter(k => k != null)).filter(g => g.length >= 2);
   const lastAt = (c.lastPeriodFive || []).length ? lastPeriodStintIndex(stints, periods) : -1;
   const lastKids = lastAt < 0 ? [] : (c.lastPeriodFive || []).map(id => idx.get(id)).filter(k => k != null);
   const kidMin = ids.map(id => Number(c.minMinutes?.[id]) || 0);
@@ -1532,7 +1548,13 @@ export function buildOrder({ ids, stints, maxSubs, priority = {}, constraints: c
     }
     for (let i = 0; i < avoids.length; i++) { const a = avoids[i][0], b = avoids[i][1]; add(together[pos[a]][pos[b]], 'apart', a, b); }
     for (let i = 0; i < glued.length; i++) { const a = glued[i][0], b = glued[i][1]; add(mins[pos[a]] + mins[pos[b]] - 2 * together[pos[a]][pos[b]] - fewestApart, 'together', a, b); }
-    for (let i = 0; i < oneOf.length; i++) { const a = oneOf[i][0], b = oneOf[i][1]; add(bothOff[pos[a]][pos[b]], 'keepon', a, b); }
+    for (let i = 0; i < oneOf.length; i++) {
+      const group = oneOf[i];
+      let off = 0;
+      for (let j = 0; j < S; j++) if (!group.some(k => floor[j][pos[k]])) off += stintMin[j];
+      rule += off;
+      if (ask && off > 1e-9) ask.push({ kind: 'keepon', ids: group.map(k => ids[k]) });
+    }
     if (lastAt >= 0) for (let i = 0; i < lastKids.length; i++) add(on(pos[lastKids[i]], lastAt) ? 0 : stints[lastAt].minutes, 'lastq', lastKids[i], -1);
     evals++;
     if (!mixing) return rule * 1e6 + pref;
@@ -1617,7 +1639,7 @@ const SHORT_PARTS = [
   ['together', names => `keep ${andList(names)} together more`, true],
   ['minimum', names => `give ${andList(names)} their minimum`, false],
   ['cap', names => `keep ${andList(names)} to their most minutes`, false],
-  ['keepon', names => `keep ${names.join(' or ')} on the floor`, true],
+  ['keepon', names => `keep ${orList(names)} on the floor`, true],
   ['lastq', names => `start ${andList(names)} in the last period`, false],
 ];
 export function orderShortNote(short, label) {
@@ -2154,10 +2176,10 @@ function cost(lineups, ctx) {
      `avoids` on the same two is not a contradiction and is not flagged as one:
      never both on plus never both off is exactly one of them, always. */
   if (ctx.keepOn.length) {
-    for (const [a, b] of ctx.keepOn) {
+    for (const group of ctx.keepOn) {
       let off = 0;
       lineups.forEach((lu, i) => {
-        if (!lu.includes(a) && !lu.includes(b)) off += ctx.stints[i].minutes;
+        if (!groupOn(group, lu)) off += ctx.stints[i].minutes;
       });
       c += off * 1000;
     }
@@ -2481,11 +2503,11 @@ function spreadRuleNote(ctx, c, minutes, label) {
     }
   }
 
-  for (const [a, b] of c.keepOnFloor) {
-    const rest = ctx.avail.filter(id => id !== a && id !== b);
-    if (!near(minutes[a] + minutes[b], ctx.gameMinutes)) continue;
-    if (!rest.every(id => minutes[id] < Math.min(minutes[a], minutes[b]) - 1e-9)) continue;
-    say(`${label(a)} and ${label(b)} split the game because One of two on keeps one of them on the floor, so everyone else plays less.`, [a, b]);
+  for (const group of c.keepOnFloor) {
+    const rest = ctx.avail.filter(id => !group.includes(id));
+    if (!near(group.reduce((sum, id) => sum + minutes[id], 0), ctx.gameMinutes)) continue;
+    if (!rest.every(id => minutes[id] < Math.min(...group.map(g => minutes[g])) - 1e-9)) continue;
+    say(`${andList(group.map(label))} split the game because One of these on keeps one of them on the floor, so everyone else plays less.`, group);
   }
   return said.length ? { message: said.join(' '), playerIds: [...named] } : null;
 }
@@ -2753,8 +2775,8 @@ function finish(lineups, ctx, issues, meta) {
 
   /* Feasibility refuses what cannot work; this catches what the search merely
      failed to reach. Same job as SUBS_EXCEEDED and PAIR_PARTIAL. */
-  for (const [a, b] of platoon ? [] : c.keepOnFloor) {
-    const offAt = lineups.map((lu, i) => i).filter(i => !lineups[i].includes(a) && !lineups[i].includes(b));
+  for (const group of platoon ? [] : c.keepOnFloor) {
+    const offAt = lineups.map((lu, i) => i).filter(i => !groupOn(group, lineups[i]));
     const off = offAt.length;
     if (off) {
       /* #446: the pinned fives, when they filled every stint both sat; else
@@ -2763,13 +2785,14 @@ function finish(lineups, ctx, issues, meta) {
       const pinned = filled.length === off;
       const atLimit = id => (ctx.capOf(id) !== Infinity && minutes[id] >= ctx.capOf(id) - 1e-9)
         || (ctx.lockedSet.has(id) && ctx.targetOf(id) != null && minutes[id] >= ctx.targetOf(id) - 1e-9);
-      const why = order ? 'the order sits both of them then.'
+      const every = group.every(atLimit), two = group.length === 2;
+      const why = order ? `the order sits ${bothOrAll(group)} of them then.`
         : pinned ? `${who} ${off === 1 ? 'it' : 'them'}.`
-        : atLimit(a) && atLimit(b) ? `Both are at their cap or By hand number, so neither could play more.`
+        : every ? (two ? `Both are at their cap or By hand number, so neither could play more.` : `All of them are at their cap or By hand number, so none could play more.`)
         : `no legal lineup kept one of them on.`;
       issues.push({
-        severity: 'warn', code: 'KEEPON_PARTIAL', playerIds: [a, b],
-        message: `${label(a)} and ${label(b)} are both off the floor for ${plural(off, 'stint')}${pinned || atLimit(a) && atLimit(b) ? '. ' : ' — '}${why}`,
+        severity: 'warn', code: 'KEEPON_PARTIAL', playerIds: group,
+        message: `${andList(group.map(label))} are ${bothOrAll(group)} off the floor for ${plural(off, 'stint')}${pinned || every ? '. ' : ' — '}${why}`,
       });
     }
   }

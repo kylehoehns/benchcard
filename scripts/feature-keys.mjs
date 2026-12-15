@@ -132,7 +132,7 @@ export const FEATURES = [
    * its `<dt>`s read "Plays at least / Plays at most" and "Starting five /
    * Starts the last period", so those two keys are per-surface the same way
    * `shape:even` is. #98 brought the three pair rules' names into line
-   * earlier: `#help`'s own `<dt>`s read Together / Apart / One of two on,
+   * earlier: `#help`'s own `<dt>`s read Together / Apart / One of these on,
    * the same words about.html and advanced.html already used, so those
    * three keys below are plain arrays rather than per-surface objects. */
   { key: 'rule:limit', src: 'rules.js KINDS',
@@ -142,7 +142,7 @@ export const FEATURES = [
     term: { '#help': ['starts the last period'], 'about.html': ['starts the last period'], 'advanced.html': ['starts the last period'] } },
   { key: 'rule:together', src: 'rules.js KINDS', term: ['together'] },
   { key: 'rule:apart', src: 'rules.js KINDS', term: ['apart'] },
-  { key: 'rule:keepon', src: 'rules.js KINDS', term: ['one of two on'] },
+  { key: 'rule:keepon', src: 'rules.js KINDS', term: ['one of these on'] },
   { key: 'rule:rest', src: 'index.html League rules (#restOn)', term: ['plays at most'], text: ['plays at most'] },
   { key: 'rule:bench', src: 'index.html League rules (#benchOn)', term: ['sits at most'], text: ['sits at most'] },
 

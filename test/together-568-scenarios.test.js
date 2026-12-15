@@ -16,12 +16,13 @@ const KIND_LINES = {
   'Plays at most': 'The most minutes one player gets.',
   'Together': 'Two players who play well as a pair are on the floor together.',
   'Apart': 'Two players are never on the floor at the same time.',
-  'One of two on': 'One of two players is always on the floor, like your two ball handlers.',
+  'One of these on': 'At least one of these players is always on the floor, like your ball handlers.',
   'Starting five': 'Who is on the floor at tip-off. Minutes stay even.',
 };
 const GROUPS = [
   ['One player', ['Plays at least', 'Plays at most']],
-  ['Two players', ['Together', 'Apart', 'One of two on']],
+  ['Two players', ['Together', 'Apart']],
+  ['A group', ['One of these on']],
   ['Who starts and finishes', ['Starting five', 'Starts the last period']],
 ];
 
@@ -46,7 +47,7 @@ describe('Add a rule groups its kinds and each Together rule has its own strengt
     await coach.tap('Add rule');
   };
 
-  test('the seven kinds sit under three headings, each chip row named for its heading', async () => {
+  test('the seven kinds sit under four headings, each chip row named for its heading', async () => {
     await onGame();
     await openPlan();
     await coach.tap('Add a rule');
@@ -62,7 +63,8 @@ describe('Add a rule groups its kinds and each Together rule has its own strengt
     const shown = await coach.addRuleKinds();
     assert.deepEqual(shown.map(s => [s.heading, s.kinds.map(k => k.label)]), [
       ['One player', ['Plays at least', 'Plays at most']],
-      ['Two players', ['Together', 'Apart', 'One of two on']],
+      ['Two players', ['Together', 'Apart']],
+      ['A group', ['One of these on']],
       ['Who starts and finishes', ['Starts the last period']],
     ]);
   });
@@ -137,13 +139,13 @@ describe('Add a rule groups its kinds and each Together rule has its own strengt
     assert.deepEqual((await coach.strengthRows()).rows.map(r => r.on), [false, true]);
   });
 
-  test('no strength group on Apart or One of two on', async () => {
+  test('no strength group on Apart or One of these on', async () => {
     await onGame();
     await openPlan();
     await coach.tap('Add a rule');
     await coach.tap('Apart');
     assert.equal(await coach.strengthRows(), null);
-    await coach.tap('One of two on');
+    await coach.tap('One of these on');
     assert.equal(await coach.strengthRows(), null);
   });
 

@@ -381,8 +381,8 @@ export async function planSheetPass(c, origin, rec) {
   rec.check(addPage.addDisabled === true, '"Add rule" is not disabled with nothing picked yet');
   // #568: in group order, under three headings
   const WANT_KINDS = ['Plays at least', 'Plays at most', 'Together', 'Apart',
-    'One of two on', 'Starting five', 'Starts the last period'];  // #566: the two in-a-row rules live in Settings now
-  const WANT_HEADINGS = ['One player', 'Two players', 'Who starts and finishes'];
+    'One of these on', 'Starting five', 'Starts the last period'];  // #566: the two in-a-row rules live in Settings now
+  const WANT_HEADINGS = ['One player', 'Two players', 'A group', 'Who starts and finishes'];
   rec.check(JSON.stringify(addPage.headings) === JSON.stringify(WANT_HEADINGS),
     `the kind headings read ${JSON.stringify(addPage.headings)}, want ${JSON.stringify(WANT_HEADINGS)}`);
   rec.check(JSON.stringify(addPage.groups) === JSON.stringify(WANT_HEADINGS.map(h => ['group', h])),
@@ -504,7 +504,7 @@ export async function planSheetPass(c, origin, rec) {
     const KINDS = [
       ['Plays at most', ['Eli Tran'], 2, 'Eli plays at most 14 min', k => JSON.stringify(k.maxMinutes) === '{"p3":14}'],
       ['Apart', ['Hana Kim', 'Eli Tran'], 0, 'Hana and Eli apart', k => JSON.stringify(k.avoids) === '[["p2","p3"]]'],
-      ['One of two on', ['Ana Reyes', 'Jordan Bell'], 0, 'Ana or Jordan is always on the floor', k => JSON.stringify(k.keepOnFloor) === '[["p4","p5"]]'],
+      ['One of these on', ['Ana Reyes', 'Jordan Bell'], 0, 'Ana or Jordan is always on the floor', k => JSON.stringify(k.keepOnFloor) === '[["p4","p5"]]'],
       ['Starting five', ['Sam Okafor', 'Riley Novak', 'Casey Lindqvist', 'Theo Alvarez', 'Nia Brooks'], 0,
         'Sam, Riley, Casey, Theo and Nia start the game', k => JSON.stringify(k.openingFive) === '["p6","p7","p8","p9","p10"]'],
       ['Starts the last period', ['Marcus Williams', 'Devon Ellis', 'Ana Reyes', 'Jordan Bell', 'Sam Okafor'], 0,

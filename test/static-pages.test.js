@@ -116,7 +116,7 @@ function stripComments(s) {
    for every phrase below before picking this set. So TERMS is item 6's own
    selection, not a re-derivation of it; every phrase it pulls in still comes
    from CONTEXT.md's text rather than a second hand-typed list. */
-const TERMS = ['Season', 'League minimum', 'Even', 'By hand', 'Card name', 'Together', 'Apart', 'One of two on'];
+const TERMS = ['Season', 'League minimum', 'Even', 'By hand', 'Card name', 'Together', 'Apart', 'One of these on'];
 
 /* Two phrases from that selection are still too common to ban bare, found the
    same way: "Minutes" (case-insensitively) matches the ordinary word

@@ -615,8 +615,8 @@ export function ruleItems(g) {
   for (const pair of c.avoids) {
     items.push({ kind: 'apart', text: `${joinNames(pair.map(nm))} apart`, removable: true, pair });
   }
-  for (const pair of (c.keepOnFloor || [])) {
-    items.push({ kind: 'keepon', text: `${nm(pair[0])} or ${nm(pair[1])} is always on the floor`, removable: true, pair });
+  for (const ids of (c.keepOnFloor || [])) {
+    items.push({ kind: 'keepon', text: `${joinNames(ids.map(nm), 'or')} is always on the floor`, removable: true, ids: [...ids] });
   }
   if (c.openingFive.length) {
     const names = c.openingFive.map(nm);
@@ -653,12 +653,15 @@ export const keepOnList = c => (c.keepOnFloor || (c.keepOnFloor = []));
  * disables players who already have a minimum or cap) the same mapping
  * `replaceRule` uses. */
 export const minutesBucket = (c, kind) => kind === 'minimum' ? c.minMinutes : c.maxMinutes;
-const pairListFor = (c, kind) => kind === 'together' ? c.pairs : kind === 'apart' ? c.avoids : keepOnList(c);
+const pairListFor = (c, kind) => kind === 'together' ? c.pairs : c.avoids;
 
 // Whether `pr` names the same two ids as `pair`, in either order -- the
 // duplicate check `removeRule` and `replaceRule` each make against a pair
 // they already have the identity of.
 const samePairAs = pair => pr => pr[0] === pair[0] && pr[1] === pair[1] || pr[0] === pair[1] && pr[1] === pair[0];
+
+// #644: a One of these on group is the SET of its ids, so order is ignored
+export const sameGroupAs = ids => g => g.length === ids.length && ids.every(id => g.includes(id));
 
 /* #28 decision 6/9: deletes exactly the rule an `item` from `ruleItems`
  * names, the same mutation the chip ✕ in rules.js already makes -- moved
@@ -670,9 +673,15 @@ const samePairAs = pair => pr => pr[0] === pair[0] && pr[1] === pair[1] || pr[0]
 export function removeRule(c, item) {
   switch (item.kind) {
     case 'minimum': case 'cap': delete minutesBucket(c, item.kind)[item.id]; break;
-    case 'together': case 'apart': case 'keepon': {
+    case 'together': case 'apart': {
       const list = pairListFor(c, item.kind);
       const i = list.findIndex(samePairAs(item.pair));
+      if (i >= 0) list.splice(i, 1);
+      break;
+    }
+    case 'keepon': {
+      const list = keepOnList(c);
+      const i = list.findIndex(sameGroupAs(item.ids));
       if (i >= 0) list.splice(i, 1);
       break;
     }
@@ -714,13 +723,22 @@ export function replaceRule(c, item, draft) {
       bucket[draft.id] = draft.minutes;
       return { kind: item.kind, id: draft.id };
     }
-    case 'together': case 'apart': case 'keepon': {
+    case 'together': case 'apart': {
       const list = pairListFor(c, item.kind);
       const i = list.findIndex(samePairAs(item.pair));
       if (i < 0) return false;
       if (list.some((pr, idx) => idx !== i && samePairAs([draft.a, draft.b])(pr))) return false;
       list[i] = item.kind === 'together' && draft.always === true ? [draft.a, draft.b, true] : [draft.a, draft.b];
       return { kind: item.kind, pair: list[i] };
+    }
+    case 'keepon': {
+      const list = keepOnList(c);
+      const i = list.findIndex(sameGroupAs(item.ids));
+      if (i < 0) return false;
+      const sameAsDraft = sameGroupAs(draft.ids);
+      if (list.some((g, idx) => idx !== i && sameAsDraft(g))) return false;
+      list[i] = [...draft.ids];
+      return { kind: 'keepon', ids: list[i] };
     }
     case 'starts': c.openingFive = [...draft.ids]; return { kind: 'starts' };
     case 'lastq': c.lastPeriodFive = [...draft.ids]; return { kind: 'lastq' };
@@ -747,8 +765,12 @@ export function ruleComplete(kind, draft) {
   switch (kind) {
     case 'minimum': return !!d.id && wholeInRange(d.minutes, 1, 40);
     case 'cap': return !!d.id && wholeInRange(d.minutes, 0, 40);
-    case 'together': case 'apart': case 'keepon':
+    case 'together': case 'apart':
       return !!d.a && !!d.b && d.a !== d.b;
+    case 'keepon': {
+      const ids = d.ids || [];
+      return ids.length >= 2 && ids.length <= 5 && new Set(ids).size === ids.length;
+    }
     case 'starts': case 'lastq': {
       const n = (d.ids || []).length;
       return n >= 1 && n <= 5;
@@ -1629,9 +1651,9 @@ export function intervalWords(g) {
    same three lines a third time (`engine.js` has its own module-private
    `andList` for the same shape; it is left alone, per #27's constraint that
    the pure modules do not change). */
-export function joinNames(names) {
+export function joinNames(names, word = 'and') {
   if (names.length < 2) return names.join(' and ');
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(', ')} ${word} ${names[names.length - 1]}`;
 }
 
 /* The sentence's optional second line (decision 7), reading `state.day.games`
@@ -2409,9 +2431,10 @@ function pinNotes(g, p) {
     for (const [a, b] of c.avoids) {
       if (both(a, b, (x, id) => x.includes(id))) add(`${label} puts ${nm(a)} and ${nm(b)} on together; they are set Apart.`, [a, b]);
     }
-    for (const [a, b] of (c.keepOnFloor || [])) {
-      if (avail.includes(a) && avail.includes(b) && both(a, b, (x, id) => !x.includes(id))) {
-        add(`${label} leaves ${nm(a)} and ${nm(b)} both off; they are set One of two on.`, [a, b]);
+    for (const group of (c.keepOnFloor || [])) {
+      const here = group.filter(id => avail.includes(id));
+      if (here.length >= 2 && here.every(id => !f.includes(id) && !e.includes(id))) {
+        add(`${label} leaves ${joinNames(here.map(nm))} ${here.length === 2 ? 'both' : 'all'} off; they are set One of these on.`, here);
       }
     }
     for (const x of over.filter(x => x.k === k)) {

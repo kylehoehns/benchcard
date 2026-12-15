@@ -11,7 +11,7 @@ import { playedStints, finishedGame, dropPlayer } from './live.js';
    all carryover keys off that id, so renaming, reordering or deleting a player
    can never silently reattach Kade's cap to Aaron. */
 export const emptyConstraints = () => ({
-  // `keepOnFloor` is the third pair relation: never BOTH off. Absent is empty,
+  // `keepOnFloor` is a group of 2 to 5: never ALL off. Absent is empty,
   // which is what every record written before it says -- so no version bump.
   minMinutes: {}, maxMinutes: {}, pairs: [], avoids: [], keepOnFloor: [],
   openingFive: [], lastPeriodFive: [],
@@ -40,7 +40,8 @@ export function removePlayer(team, id) {
     c.lockedTargets = (c.lockedTargets || []).filter(x => x !== id);
     c.pairs = c.pairs.filter(p => !p.includes(id));
     c.avoids = c.avoids.filter(p => !p.includes(id));
-    c.keepOnFloor = (c.keepOnFloor || []).filter(p => !p.includes(id));
+    // a group loses the player and stays a rule while two or more are left
+    c.keepOnFloor = (c.keepOnFloor || []).map(grp => grp.filter(x => x !== id)).filter(grp => grp.length >= 2);
     c.openingFive = c.openingFive.filter(x => x !== id);
     c.lastPeriodFive = c.lastPeriodFive.filter(x => x !== id);
     if (c.closing) c.closing.players = (c.closing.players || []).filter(x => x !== id);
