@@ -37,8 +37,12 @@ Focus was lost every time (it fell to `<body>`). The coach's jump most likely
 comes from an engine we cannot run here (iOS Safari; Playwright WebKit is not
 installed on this machine). Decision, closest to the issue's intent: pin the
 scroll position explicitly and refocus, so the fix does not depend on the
-engine. The scroll asserts in Chrome were never red; the focus, same-name and
-Add-group-visible asserts were.
+engine. The focus, same-name and Add-group-visible asserts were red before
+the code. The tile and Undo scroll asserts were never red in Chrome, because
+Chrome never moved the scroll there, so they hold the place on engines that
+do but prove nothing here. The forward Remove group assert was shown red by
+mutation: without the outer `keepPlace` around `undoable`, the in-sheet Undo
+toast clamps the scroll (914 to 842).
 
 ## Surfaces
 
