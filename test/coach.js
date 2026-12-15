@@ -1410,11 +1410,27 @@ export class Coach {
 
   /** Tap `name` in the `n`th player picker on the Plan sheet (0-based), where
       several pickers show the same names. */
-  async tapPicked(n, name) {
+  async tapPicked(n, name, k = 0) {
     const { result } = await this.c.send('Runtime.evaluate', { expression: `[...(document.querySelectorAll('#stratbody .pick')[${n}]?.querySelectorAll('button') ?? [])]
-      .find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)}) ?? null` });
+      .filter(b => b.getAttribute('aria-label') === ${JSON.stringify(name)})[${k}] ?? null` });
     if (!result.objectId) throw new Error(`tapPicked ${n} ${JSON.stringify(name)}: no such tile`);
     await this.#tapObject(result.objectId, `${name} in picker ${n}`);
+  }
+
+  /** Which tile of the `n`th picker has focus, as its place in that picker (-1: none). */
+  focusedTile(n) {
+    return evalIn(this.c, `[...document.querySelectorAll('#stratbody .pick')[${n}].children].indexOf(document.activeElement)`);
+  }
+
+  /** Is the control named `name` inside the Plan sheet's visible box right now? */
+  async inSheetView(name) {
+    const found = (await this.#controls()).filter(x => x.name === name);
+    if (found.length !== 1) throw new Error(`inSheetView ${JSON.stringify(name)}: ${found.length} controls`);
+    const { object } = await this.c.send('DOM.resolveNode', { backendNodeId: found[0].node });
+    const { result } = await this.c.send('Runtime.callFunctionOn', { objectId: object.objectId, returnByValue: true, functionDeclaration: `function () {
+      const r = this.getBoundingClientRect(), s = document.getElementById('sheetPlanBody').getBoundingClientRect();
+      return r.top >= s.top - 1 && r.bottom <= s.bottom + 1; }` });
+    return result.value;
   }
 
   /** Scroll the `n`th picker's tile `name` to the middle of the screen, as a tap would. */

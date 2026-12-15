@@ -22,14 +22,18 @@ describe('Squads editor keeps the sheet in place', { skip }, () => {
     await coach.tap('Hawks, 9:00 AM, needs a fix');
     await coach.tap('Plan, fixed fives');
   }
+  async function scrolledAway() {
+    const at = await coach.sheetScroll();
+    assert.ok(at > 0, 'the sheet has to be scrolled for this to prove anything');
+    return at;
+  }
   const near = (a, b) => assert.ok(Math.abs(a - b) <= 1, `scroll moved from ${b} to ${a}`);
 
   for (const [label, view] of [['390 wide', undefined], ['320 wide at 32px text', { width: 320, height: 640, textPx: 32 }]]) {
     test(`tapping a free player in Group 3 keeps the place and the focus, ${label}`, async () => {
       await openSquads(view);
       await coach.showPicked(2, 'Reid');
-      const before = await coach.sheetScroll();
-      assert.ok(before > 0, 'the sheet has to be scrolled for this to prove anything');
+      const before = await scrolledAway();
       await coach.tapPicked(2, 'Reid');
       assert.deepEqual((await coach.picked())[2], ['Indy', 'Reid']);
       near(await coach.sheetScroll(), before);
@@ -43,21 +47,35 @@ describe('Squads editor keeps the sheet in place', { skip }, () => {
     test(`Add group keeps the place and the focus, ${label}`, async () => {
       await openSquads(view);
       await coach.show('Add group');
-      const before = await coach.sheetScroll();
-      assert.ok(before > 0, 'the sheet has to be scrolled for this to prove anything');
+      const before = await scrolledAway();
       await coach.tap('Add group');
-      near(await coach.sheetScroll(), before);
+      // the new group is drawn above the button: the sheet never jumps back up,
+      // and the button stays where the coach can see it
+      assert.ok(await coach.sheetScroll() >= before - 1, 'the sheet jumped up');
       assert.equal(await coach.focused(), 'Add group');
+      assert.ok(await coach.inSheetView('Add group'), 'Add group is off screen');
     });
 
     test(`Remove group keeps the place, ${label}`, async () => {
       await openSquads(view);
       await coach.show('Remove group 2');
-      const before = await coach.sheetScroll();
-      assert.ok(before > 0, 'the sheet has to be scrolled for this to prove anything');
+      const before = await scrolledAway();
       await coach.tap('Remove group 2');
       // a shorter sheet cannot scroll as far as it did: the place is kept up to that limit
       near(await coach.sheetScroll(), Math.min(before, await coach.sheetScrollMax()));
+      const afterRemove = await coach.sheetScroll();
+      await coach.tap('Undo');
+      near(await coach.sheetScroll(), afterRemove);
     });
   }
+
+  test('two kids with the same name: focus lands on the one tapped', async () => {
+    const twins = [...NAMES.slice(0, 8), 'Sam Lee', 'Sam Lee'];
+    await coach.onGameDayWith({ strategy: 'platoon', constraints: { units: UNITS } }, undefined, { names: twins, alone: true });
+    await coach.tap('Hawks, 9:00 AM, needs a fix');
+    await coach.tap('Plan, fixed fives');
+    // Group 3 holds one Sam Lee; the other is free. Tap the second tile of that name.
+    await coach.tapPicked(2, 'Sam Lee', 1);
+    assert.equal(await coach.focusedTile(2), 9);
+  });
 });
