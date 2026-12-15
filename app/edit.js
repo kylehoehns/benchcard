@@ -64,7 +64,7 @@ export const EDITS = {
   units: { keys: [...PLAN_ONLY] },                      // who is in a platoon unit
   order: { keys: [...PLAN_ONLY] },                      // move a player up or down the rotation order
   orderBuild: { keys: [...AFTER_EDIT], now: true },     // "Build it for me again": the plan builds the list, so the list repaints after it
-  unitCount: { keys: [...AFTER_EDIT] },                 // add/remove a platoon unit
+  unitCount: { keys: [...AFTER_EDIT], now: true },      // add/remove a platoon unit: paints at once so focus can be put back (#645)
 
   // rules.js
   makeUp: { keys: ['constraints', ...PLAN_ONLY], now: true }, // Make up minutes from: re-solves, and the team's last choice is saved with it

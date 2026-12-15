@@ -1356,7 +1356,7 @@ export class Coach {
       day's other games, `tiers` is `{ id: level }`. On the roster helper below,
       `tieBreak` is the odd minutes setting ('levels' or 'behind'), `rules` is laid
       over the game's constraints (`{ avoids: [['p0', 'p4']], minMinutes: { p0: 20 } }`). */
-  async onGameDayWith(edits, rosterSize, { names, settings, alone, tiers } = {}) {
+  async onGameDayWith(edits, rosterSize, { names, settings, alone, tiers, view } = {}) {
     this.errors.length = 0;
     await this.#setClock(SMOKE_CLOCK);
     const record = gameDay();
@@ -1368,7 +1368,7 @@ export class Coach {
     const [day] = team.days;
     day.games = day.games.map((g, i) => (i === 0 ? { ...g, ...(typeof edits === 'function' ? edits(g) : edits) } : g));
     if (alone) day.games = day.games.slice(0, 1);
-    await land(this.c, this.origin, { record, ready: TODAY_GAME_READY });
+    await land(this.c, this.origin, { record, ready: TODAY_GAME_READY, ...view });
   }
 
   /** Game day with the team reshaped by `shape(team)` before the app opens:
@@ -1416,6 +1416,26 @@ export class Coach {
     if (!result.objectId) throw new Error(`tapPicked ${n} ${JSON.stringify(name)}: no such tile`);
     await this.#tapObject(result.objectId, `${name} in picker ${n}`);
   }
+
+  /** Scroll the `n`th picker's tile `name` to the middle of the screen, as a tap would. */
+  async showPicked(n, name) {
+    await evalIn(this.c, `[...document.querySelectorAll('#stratbody .pick')[${n}].querySelectorAll('button')]
+      .find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)}).scrollIntoView({ block: 'center' })`);
+  }
+
+  /** Scroll the control named `name` to the middle of the screen, as a tap would. */
+  async show(name) {
+    const found = (await this.#controls()).filter(x => x.name === name);
+    if (found.length !== 1) throw new Error(`show ${JSON.stringify(name)}: ${found.length} controls`);
+    const { object } = await this.c.send('DOM.resolveNode', { backendNodeId: found[0].node });
+    await this.c.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: "function () { this.scrollIntoView({ block: 'center' }); }" });
+  }
+
+  /** How far the Plan sheet is scrolled, in px. */
+  sheetScroll() { return evalIn(this.c, `document.getElementById('sheetPlanBody').scrollTop`); }
+
+  /** The farthest the Plan sheet can scroll right now, in px. */
+  sheetScrollMax() { return evalIn(this.c, `(b => b.scrollHeight - b.clientHeight)(document.getElementById('sheetPlanBody'))`); }
 
   /** The Plan sheet's Rotation order list, top to bottom: each row's name. */
   orderList() {
