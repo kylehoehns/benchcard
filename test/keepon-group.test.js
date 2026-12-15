@@ -57,7 +57,7 @@ test('7: Cal away plans as Ana-or-Ben with no dropped warning; Ben and Cal away 
   const noBenCal = plan({ keepOnFloor: [GROUP] }, { availableIds: ALL.filter(id => id !== 'p1' && id !== 'p2') });
   const w = noBenCal.issues.find(i => i.code === 'KEEPON_DROPPED');
   assert.ok(w);
-  assert.equal(w.message, 'The One of these on rule for Ana, Ben or Cal is ignored: fewer than two of them are available.');
+  assert.equal(w.message, 'The One of these on rule for Ana, Ben and Cal is ignored: fewer than two of them are available.');
   assert.deepEqual(w.playerIds, GROUP);
 });
 
@@ -85,4 +85,32 @@ test('a rotation order keeps one of a three-player group on, and says so when it
   const label = id => NAMES[Number(id.slice(1))];
   const note = orderShortNote([{ kind: 'keepon', ids: GROUP }], label);
   assert.match(note.message, /keep Ana, Ben or Cal on the floor/);
+});
+
+test('buildOrder itself asks for a three-id keepon note when the group cannot be covered', () => {
+  const ids = ALL;
+  const stints = buildStints(QUARTERS, EVERY_4);
+  const priority = Object.fromEntries(ids.map((id, i) => [id, i < 3 ? 0 : 1]));
+  const constraints = { keepOnFloor: [GROUP], maxMinutes: { p0: 0, p1: 0, p2: 0 } };
+  const { short } = buildOrder({ ids, stints, maxSubs: 1, priority, constraints, periods: 4 });
+  assert.deepEqual(short.filter(s => s.kind === 'keepon'), [{ kind: 'keepon', ids: GROUP }]);
+});
+
+// 20 players, 1-minute stints: the pair's 32 minutes are forced, the three's are not
+const bigPlan = group => generatePlan({
+  players: Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, name: `N${i}` })),
+  availableIds: Array.from({ length: 20 }, (_, i) => `p${i}`),
+  format: QUARTERS, granularity: { mode: 'everyN', value: 1 }, seed: 1, constraints: { keepOnFloor: [group] },
+});
+
+test('the "split the game" note is for a pair; a group of three whose minutes sum to the game gets none', () => {
+  const three = bigPlan(GROUP);
+  assert.ok(!three.issues.some(i => i.code === 'SPREAD_RULE'), three.issues.map(i => i.message).join('|'));
+  const pair = generatePlan({
+    players: Array.from({ length: 14 }, (_, i) => ({ id: `p${i}`, name: `N${i}` })),
+    availableIds: Array.from({ length: 14 }, (_, i) => `p${i}`),
+    format: QUARTERS, granularity: { mode: 'everyN', value: 1 }, seed: 1, constraints: { keepOnFloor: [['p0', 'p1']] },
+  });
+  assert.equal(pair.issues.find(i => i.code === 'SPREAD_RULE')?.message,
+    'N0 and N1 split the game because One of these on keeps one of them on the floor, so everyone else plays less.');
 });

@@ -213,7 +213,7 @@ test('a keepOnFloor pair with one player away is dropped, not turned into "the o
   assert.ok(p.ok);
   const w = p.issues.find(i => i.code === 'KEEPON_DROPPED');
   assert.ok(w);
-  assert.equal(w.message, 'The One of these on rule for PlayerC Last2 or PlayerF Last5 is ignored: fewer than two of them are available.');
+  assert.equal(w.message, 'The One of these on rule for PlayerC Last2 and PlayerF Last5 is ignored: fewer than two of them are available.');
   assert.ok(p.minutes.p2 < 32, `p2 played ${p.minutes.p2} of 32`);
 });
 

@@ -190,7 +190,7 @@ export function fmtMinutes(m) {
 }
 
 // "Reese, Jonah, Eli and Kira" -- a list a coach reads, not one a machine wrote.
-function andList(names, word = 'and') {
+export function andList(names, word = 'and') {
   if (names.length <= 1) return names[0] || '';
   return `${names.slice(0, -1).join(', ')} ${word} ${names[names.length - 1]}`;
 }
@@ -200,7 +200,7 @@ const orList = names => andList(names, 'or');
    this group on in this lineup", for every reader of `keepOnFloor`. */
 const groupOn = (group, lineup) => group.some(id => lineup.includes(id));
 /* "both" for two, "all" for three or more, so a pair's sentences stay as they were */
-const bothOrAll = group => (group.length === 2 ? 'both' : 'all');
+export const bothOrAll = group => (group.length === 2 ? 'both' : 'all');
 
 /* The one wording for a minutes spread, read by the engine's SPREAD_EVEN and
    SPREAD_FLOOR notes and by `minutesNote` (state.js), which restates them for
@@ -575,7 +575,7 @@ export function analyzeFeasibility({ players, availableIds, constraints, stints,
   for (const [a, b] of c.droppedAvoids) warn('AVOID_DROPPED', `The Apart rule for ${label(a)} and ${label(b)} is ignored: one of them is not available.`, [a, b]);
   /* Dropped rather than collapsed into "the other one plays every minute",
      which is a much bigger instruction than the coach gave. */
-  for (const group of c.droppedKeepOn) warn('KEEPON_DROPPED', `The One of these on rule for ${orList(group.map(label))} is ignored: fewer than two of them are available.`, group);
+  for (const group of c.droppedKeepOn) warn('KEEPON_DROPPED', `The One of these on rule for ${andList(group.map(label))} is ignored: fewer than two of them are available.`, group);
   for (const id of c.droppedOpening) warn('OPENING_DROPPED', `${label(id)} is set to start but is not available.`, [id]);
   for (const id of c.droppedLastPeriod) warn('LAST_PERIOD_DROPPED', `${label(id)} is set to start the last period but is not available.`, [id]);
 
@@ -1477,10 +1477,9 @@ export function buildOrder({ ids, stints, maxSubs, priority = {}, constraints: c
   // no minutes, no evenness to measure
   const mixing = !!levels && gameMinutes > 0 && levels.some(v => v !== levels[0]);
   const mins = Array.from({ length: n }, (_, k) => stints.reduce((a, s, j) => a + on(k, j) * s.minutes, 0));
-  // minutes spots k and l share, both on (`both`) or both off
-  const share = (k, l, both) => stints.reduce((a, s, j) => a + (!!on(k, j) === both && !!on(l, j) === both ? s.minutes : 0), 0);
-  const matrix = both => Array.from({ length: n }, (_, k) => Array.from({ length: n }, (_, l) => share(k, l, both)));
-  const together = matrix(true);
+  // minutes spots k and l share on the floor together
+  const share = (k, l) => stints.reduce((a, s, j) => a + (on(k, j) && on(l, j) ? s.minutes : 0), 0);
+  const together = Array.from({ length: n }, (_, k) => Array.from({ length: n }, (_, l) => share(k, l)));
   let fewestApart = Infinity;
   for (let k = 0; k < n; k++) for (let l = k + 1; l < n; l++) {
     fewestApart = Math.min(fewestApart, mins[k] + mins[l] - 2 * together[k][l]);
@@ -1551,7 +1550,11 @@ export function buildOrder({ ids, stints, maxSubs, priority = {}, constraints: c
     for (let i = 0; i < oneOf.length; i++) {
       const group = oneOf[i];
       let off = 0;
-      for (let j = 0; j < S; j++) if (!group.some(k => floor[j][pos[k]])) off += stintMin[j];
+      for (let j = 0; j < S; j++) {
+        let seen = false;
+        for (let g = 0; g < group.length; g++) if (floor[j][pos[group[g]]]) { seen = true; break; }
+        if (!seen) off += stintMin[j];
+      }
       rule += off;
       if (ask && off > 1e-9) ask.push({ kind: 'keepon', ids: group.map(k => ids[k]) });
     }
@@ -2504,6 +2507,8 @@ function spreadRuleNote(ctx, c, minutes, label) {
   }
 
   for (const group of c.keepOnFloor) {
+    // only a pair's rule forces this split; a bigger group has other ways to cover
+    if (group.length !== 2) continue;
     const rest = ctx.avail.filter(id => !group.includes(id));
     if (!near(group.reduce((sum, id) => sum + minutes[id], 0), ctx.gameMinutes)) continue;
     if (!rest.every(id => minutes[id] < Math.min(...group.map(g => minutes[g])) - 1e-9)) continue;

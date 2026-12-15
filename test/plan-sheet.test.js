@@ -221,3 +221,20 @@ test('removeRule: clears Plays at most N in a row', () => {
   S.removeRule(c, { kind: 'rest' });
   assert.equal(c.maxConsecutive, 0);
 });
+
+/* ---------------- One of these on groups (#644) ---------------- */
+
+test('removeRule takes out a One of these on group whatever order its ids come in', () => {
+  const c = { keepOnFloor: [['p0', 'p1', 'p2'], ['p3', 'p4']] };
+  S.removeRule(c, { kind: 'keepon', ids: ['p2', 'p0', 'p1'] });
+  assert.deepEqual(c.keepOnFloor, [['p3', 'p4']]);
+});
+
+test('replaceRule refuses to turn a group into one equal, as a set, to another saved group', () => {
+  const c = { keepOnFloor: [['p0', 'p1', 'p2'], ['p3', 'p4', 'p5']] };
+  const done = S.replaceRule(c, { kind: 'keepon', ids: ['p0', 'p1', 'p2'] }, { ids: ['p5', 'p3', 'p4'] });
+  assert.equal(done, false);
+  assert.deepEqual(c.keepOnFloor, [['p0', 'p1', 'p2'], ['p3', 'p4', 'p5']]);
+  const ok = S.replaceRule(c, { kind: 'keepon', ids: ['p0', 'p1', 'p2'] }, { ids: ['p0', 'p1', 'p6'] });
+  assert.deepEqual(ok, { kind: 'keepon', ids: ['p0', 'p1', 'p6'] });
+});

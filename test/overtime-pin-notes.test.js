@@ -142,3 +142,17 @@ test('a hand swap that takes the capped kid off the pinned stint clears the cap 
     assert.ok(!messages().some(m => m.includes('Plays at most')), messages().join('|'));
   }, { p1: 16 });
 });
+
+test('a pinned five that leaves a group of three all off says "all off"', () => {
+  withTeam(roster, [game({})], {}, () => {
+    const g = S.state.day.games[0];
+    S.computeAll();
+    g.live.at = 6;
+    S.computeAll();
+    S.addOvertime(g, 4, 'keep');
+    assert.deepEqual(sorted(g.overtime[0].five), ['p2', 'p3', 'p5', 'p7', 'p8'], 'the premise: the kept five');
+    g.constraints.keepOnFloor = [['p0', 'p1', 'p4']];
+    S.computeAll();
+    assert.ok(messages().includes('Keep this five leaves p0, p1 and p4 all off; they are set One of these on.'), messages().join('|'));
+  });
+});

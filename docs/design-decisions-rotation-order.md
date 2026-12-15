@@ -37,7 +37,7 @@ entry is **Order** in CONTEXT.md (renamed from Rotation order in #574).
   missed (`MIN_MISSED`), Plays at most (`CAP_EXCEEDED`), a run past Plays at
   most or Sits at most (`CONSEC_EXCEEDED`, `BENCH_EXCEEDED`), an Apart pair on
   the floor together (`APART_TOGETHER`), Starts the last period missed, and the
-  fewer-than-`c` note above. Keep-together (`PAIR_PARTIAL`) and One of two on
+  fewer-than-`c` note above. Keep-together (`PAIR_PARTIAL`) and One of these on
   (`KEEPON_PARTIAL`) stay as notes too. The app's list gets the same notes, and
   one more: `ORDER_BUILT_SHORT` (#547).
 - **Each note ends in the plain reason the list gives**, such as "the order puts
@@ -117,7 +117,7 @@ The spec is [specs/547-order-builds-the-list.md](specs/547-order-builds-the-list
   preference cost (under Mix the score is different; see Mix the fives below).
   A rule always beats a preference. The rule cost is the minutes
   a minimum falls short, the minutes a cap is exceeded, the minutes an Apart pair
-  shares, the minutes both kids of a One of two on pair sit, and the minutes a
+  shares, the minutes a One of these on group sits with none of its kids on the floor, and the minutes a
   Starts the last period kid misses. Together counts the minutes the pair does not
   share beyond the fewest any two spots can share, so the cycle's best costs
   nothing. The preference gives the most minutes to the highest priority, weighted

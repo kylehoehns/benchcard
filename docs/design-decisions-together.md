@@ -4,7 +4,8 @@ Split out of [design decisions](design-decisions.md), which has a size limit.
 The same rule applies: a decision is kept with its alternative.
 
 #568 replaces the one game-wide **Force Together** switch with a strength on
-each Together rule. Add a rule also sorts its seven kinds under three headings.
+each Together rule. Add a rule also sorts its seven kinds under headings (four
+since #644; see "Add a rule groups its kinds" below).
 
 ## The two strengths
 
@@ -24,7 +25,8 @@ A Together rule is stored one of two ways:
   `strength` key on the constraints, or an object per pair. Not done: every
   reader already destructures `[a, b]` or calls `includes`, so they keep
   working. Removing a rule or a player removes its strength with it. `avoids`
-  and `keepOnFloor` stay strictly two ids.
+  stays strictly two ids. `keepOnFloor` holds groups of two to five (#644), so
+  it is not a pair and takes no strength.
 - **A third field other than `true` is dropped, and the rule is kept soft.**
   Alternative: refuse the rule. Not done: a junk field should not cost the coach
   a rule they can see in the list.
@@ -64,11 +66,17 @@ A Together rule is stored one of two ways:
 
 ## Add a rule groups its kinds
 
-Add a rule shows the seven kinds under three headings: **One player** (Plays at
-least, Plays at most), **Two players** (Together, Apart, One of two on), and
-**Who starts and finishes** (Starting five, Starts the last period). The picked
-kind's one plain line sits above the picker. Under Order, Starting five is still
-left out, as before.
+Add a rule shows the seven kinds under four headings: **One player** (Plays at
+least, Plays at most), **Two players** (Together, Apart), **A group** (One of
+these on, which takes two to five players), and **Who starts and finishes**
+(Starting five, Starts the last period). The picked kind's one plain line sits
+above the picker. Under Order, Starting five is still left out, as before.
+
+- **One of these on takes a group, not two more pair kinds.** Alternative: a
+  second pair rule for each two of three players. Not done: "at least one of
+  Ana, Ben and Cal" is not the same as "one of Ana and Ben, and one of Ana and
+  Cal", so a group is stored as one list of ids and the engine reads it with one
+  check. A group of two is the old pair rule, so saved rules load unchanged.
 
 - **The groups are a separate list, and `KINDS` stays flat.** Alternative: nest
   the kinds under their headings in `KINDS`. Not done: `scripts/feature-keys.mjs`

@@ -15,7 +15,7 @@
 // #146 item 5: the engine's `ON_FLOOR`, read here as `LINEUP_FLOOR`: the one
 // five this file counts to (the season-carryover section and the mid-game
 // re-solve use it too -- there is no second constant).
-import { isAlways, generatePlan, fivesAreSet, lastPeriodStintIndex, playsInGroup, playsInNoun, periodNoun, fmtMinutes, minutesSpreadSentence, buildStints, isOvertimeStint, benchSpan, runEndingAt, longestRun, runOverSentence, orderChanges, buildOrder, orderShortNote, fillGroups, fillClosers, DEFAULT_TIER, tiersDiffer, ON_FLOOR as LINEUP_FLOOR } from './engine.js';
+import { andList, bothOrAll, isAlways, generatePlan, fivesAreSet, lastPeriodStintIndex, playsInGroup, playsInNoun, periodNoun, fmtMinutes, minutesSpreadSentence, buildStints, isOvertimeStint, benchSpan, runEndingAt, longestRun, runOverSentence, orderChanges, buildOrder, orderShortNote, fillGroups, fillClosers, DEFAULT_TIER, tiersDiffer, ON_FLOOR as LINEUP_FLOOR } from './engine.js';
 import { capacityOf, normalizeSlots, rebalance, carryoverTargets } from './budget.js';
 import { loadState, saveState, seasonGame, addSeasonGames, seasonShare,
          sanitizeSettings, DEFAULT_SETTINGS, PLAYS_IN, seasonDate, localDate,
@@ -1646,15 +1646,9 @@ export function intervalWords(g) {
 }
 
 /* "a", "a and b", "a, b and c" -- the one join a reader-facing list of names
-   uses in this app. Exported so `evensOutLine` below and `roster-view.js`'s
-   duplicate-jersey-number notice share it rather than each hand-rolling the
-   same three lines a third time (`engine.js` has its own module-private
-   `andList` for the same shape; it is left alone, per #27's constraint that
-   the pure modules do not change). */
-export function joinNames(names, word = 'and') {
-  if (names.length < 2) return names.join(' and ');
-  return `${names.slice(0, -1).join(', ')} ${word} ${names[names.length - 1]}`;
-}
+   uses in this app: the engine's `andList`, under the name this file and
+   `roster-view.js` already call it. */
+export const joinNames = andList;
 
 /* The sentence's optional second line (decision 7), reading `state.day.games`
    -- never the game passed in, since it has to see the games BEFORE it. Empty
@@ -2434,7 +2428,7 @@ function pinNotes(g, p) {
     for (const group of (c.keepOnFloor || [])) {
       const here = group.filter(id => avail.includes(id));
       if (here.length >= 2 && here.every(id => !f.includes(id) && !e.includes(id))) {
-        add(`${label} leaves ${joinNames(here.map(nm))} ${here.length === 2 ? 'both' : 'all'} off; they are set One of these on.`, here);
+        add(`${label} leaves ${joinNames(here.map(nm))} ${bothOrAll(here)} off; they are set One of these on.`, here);
       }
     }
     for (const x of over.filter(x => x.k === k)) {
