@@ -213,7 +213,7 @@ test('a keepOnFloor pair with one player away is dropped, not turned into "the o
   assert.ok(p.ok);
   const w = p.issues.find(i => i.code === 'KEEPON_DROPPED');
   assert.ok(w);
-  assert.equal(w.message, 'The One of two on rule for PlayerC Last2 and PlayerF Last5 is ignored: one of them is not available.');
+  assert.equal(w.message, 'The One of these on rule for PlayerC Last2 and PlayerF Last5 is ignored: fewer than two of them are available.');
   assert.ok(p.minutes.p2 < 32, `p2 played ${p.minutes.p2} of 32`);
 });
 
@@ -1823,7 +1823,7 @@ test('#446 One of two on with both capped to cover the game names One of two on'
   const p = clash(13, { constraints: { keepOnFloor: [['p0', 'p1']], maxMinutes: { p0: 16, p1: 16 } } });
   assert.equal(noteOf(p, 'SPREAD_FLOOR'), undefined);
   const n = noteOf(p, 'SPREAD_RULE');
-  assert.match(n.message, /One of two on/);
+  assert.match(n.message, /One of these on/);
   assert.deepEqual([...n.playerIds].sort(), ['p0', 'p1']);
 });
 

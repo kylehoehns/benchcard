@@ -541,6 +541,9 @@ export function sanitizeTeam(raw, { emptyConstraints, newGame, today = new Date(
   const keep = ids => strArr(ids).filter(id => validId.has(id));
   const validPair = (pr, len) => Array.isArray(pr) && pr.length === len && pr.slice(0, 2).every(id => validId.has(id));
   const keepPairs = v => (Array.isArray(v) ? v : []).filter(pr => validPair(pr, 2));
+  /* #644: a One of these on group is 2 to 5 distinct ids, all on this roster. */
+  const keepGroups = v => (Array.isArray(v) ? v : [])
+    .filter(g => Array.isArray(g) && g.length >= 2 && g.length <= 5 && new Set(g).size === g.length && g.every(id => validId.has(id)));
   /* #568: a Together rule is `[a, b]` or `[a, b, true]` (Always). Any other third
      field is dropped; the old game-wide `hardPairs` is copied onto each kept rule. */
   const keepTogether = (v, all) => (Array.isArray(v) ? v : [])
@@ -647,7 +650,7 @@ export function sanitizeTeam(raw, { emptyConstraints, newGame, today = new Date(
           targetSlots: keepMap(c.targetSlots),
           targetCapacity: c.targetCapacity == null || !Number.isFinite(Number(c.targetCapacity)) ? null : Number(c.targetCapacity),
           lockedTargets: keep(c.lockedTargets),
-          pairs: keepTogether(c.pairs, c.hardPairs === true), avoids: keepPairs(c.avoids), keepOnFloor: keepPairs(c.keepOnFloor),
+          pairs: keepTogether(c.pairs, c.hardPairs === true), avoids: keepPairs(c.avoids), keepOnFloor: keepGroups(c.keepOnFloor),
           openingFive: keep(c.openingFive).slice(0, 5),
           lastPeriodFive: keep(c.lastPeriodFive).slice(0, 5),
           ...Object.fromEntries(Object.keys(RUN_KEYS).map(k => [k, num(c[k], 0, 0, RUN_MAX)])),

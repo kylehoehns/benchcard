@@ -43,9 +43,9 @@ lost. Now the lock is raised to the minimum, and the plan says so.
 | An Always group ties more players than the bench has seats for | The whole tied group plays every minute. | Info note saying so. | [Choices](#choices-behind-the-table) |
 | Apart and a short bench | Apart holds. The pair shares one spot and each plays less. | Info note naming the pair and their minutes. | [Choices](#choices-behind-the-table); `swapLegal` in `app/engine.js` |
 | Apart and a player who plays every minute | Apart holds. The player set Apart from them plays nothing. | Info note. | [Choices](#choices-behind-the-table) |
-| One of two on and Apart on the same pair | Both hold. Never both on and never both off means exactly one of them is on. | Nothing. | `planning-strategies.md`, the One of two on section |
-| One of two on and a cap or a locked By hand number | Each side covers the smaller of its cap and its locked number. If the two covers cannot reach the whole game, the plan is refused. An unlocked number does not count. | Error `KEEPON_UNSATISFIABLE`, naming caps, By hand numbers or both. | [Choices](#choices-behind-the-table) |
-| One of two on and a pinned five | The pinned five holds. Refused as `FORCED_GROUP_KEEPON` when the pins make it impossible; otherwise, if the search misses, the note names the pins. | Warning `KEEPON_PARTIAL`, or the refusal. | `planning-strategies.md`; [Choices](#choices-behind-the-table) |
+| One of these on and Apart on two of its players | Both hold. Never both on and never both off means exactly one of them is on. | Nothing. | `planning-strategies.md`, the One of these on section |
+| One of these on and a cap or a locked By hand number | Each player in the group covers the smaller of their cap and their locked number, and the covers are added up. If the covers cannot reach the whole game, the plan is refused. An unlocked number does not count. | Error `KEEPON_UNSATISFIABLE`, naming caps, By hand numbers or both. | [Choices](#choices-behind-the-table) |
+| One of these on and a pinned five | The pinned five holds. Refused as `FORCED_GROUP_KEEPON` when the pins make it impossible; otherwise, if the search misses, the note names the pins. | Warning `KEEPON_PARTIAL`, or the refusal. | `planning-strategies.md`; [Choices](#choices-behind-the-table) |
 | A pinned five (Starting five or Starts the last period) and a minimum | The pinned five. The minimum can slip, and the note says why. | `MIN_MISSED` names the pinned five when it filled a stint the player sat. | [Choices](#choices-behind-the-table) |
 | A pinned five and a cap (Plays at most minutes) | The pin holds over the cap. Refused with `PINS_OVER_CAP` when the cap cannot cover the pins. | Error naming the player. | "A pin is held over a cap, or refused up front, never dropped quietly" |
 | Plays at most and a mid-game re-plan the caps cannot fill | The floor. Caps rise for the rest only as far as five need. Played stints stay. | Note `CAP_RELAXED` names who is over, unless `PIN_BREAKS_RULE` does (#533). | "A cap the time left cannot fill is relaxed for the rest, not the past (#490)" |
@@ -80,7 +80,7 @@ player's target" is the number the plan is trying to hit for them.
 | A stint's strength away from its balance target (Lineup balance) | 5 per point (`BALANCE_WEIGHT`) |
 | A seat not in the previous plan's fives, on a rule edit only | 5 per seat (`START_WEIGHT`), below every rule term |
 | A Together pair split across a stint | 25 per minute under As much as possible; 400 per minute under Always |
-| One of two on, with both players off the floor | 1000 per minute |
+| One of these on, with every player in the group off the floor | 1000 per minute |
 
 Apart is not in `cost()`: the search's swaps refuse it (`swapLegal`). The
 odd-minute order is not in `cost()` either; it is an input to the targets.
@@ -111,8 +111,9 @@ text left open, and a future reader needs them to read the plan.
 - **PAIR_CHAIN_APART is an error.** It is refused like `PAIR_AVOID_CONFLICT`,
   but only when both links are Always. A direct pair is still only
   `PAIR_AVOID_CONFLICT`, so it is not said twice.
-- **Locks count in the One of two on cover.** Each side covers the smaller of
-  its cap and its locked number, after the raise. The refusal stays
+- **Locks count in the One of these on cover.** Each player in the group covers
+  the smaller of their cap and their locked number, after the raise, and the
+  covers are added up. The refusal stays
   `KEEPON_UNSATISFIABLE`, with wording that names the caps, the By hand numbers
   or both.
 - **MIN_MISSED names its reason, in this order.** The clock sentence is used
@@ -125,13 +126,14 @@ text left open, and a future reader needs them to read the plan.
   `HALF_LATE` names the pinned fives when they fill every stint before halftime,
   then an Apart partner who is on the floor for every one of those stints, and
   otherwise keeps its old sentence. `KEEPON_PARTIAL` names the pinned fives when
-  they fill a stint both players sat, then says both are at their cap or locked
-  number when they are, and otherwise keeps its old sentence.
+  they fill a stint the whole group sat, then says the group is at its cap or
+  locked number when every one of them is ("both" for a pair, "all" for three or
+  more), and otherwise keeps its old sentence.
 - **SPREAD_RULE replaces SPREAD_FLOOR only when it fires.** It is one info note.
   It is emitted only when the spread is wider than the clock alone makes it,
   and never on Platoon. It names only the reasons the final minutes prove, so a
   reason is said only when it is true. It covers the Always together, Apart and
-  One of two on rows above. Because `sayWhyTheyAreShort` keys on
+  One of these on rows above. Because `sayWhyTheyAreShort` keys on
   `SPREAD_FLOOR`, its absence also removes the "Shuffle" suggestion from a
   spread that a rule caused. `SPREAD_CONSTRAINED` is unchanged.
 - **Not changed.** No cost weight, move or search step changed. The lineups

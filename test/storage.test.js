@@ -54,6 +54,22 @@ test('keepOnFloor persists like the other two pair rules, and is empty when the 
   assert.deepEqual(c.keepOnFloor, [['a', 'b']], 'dangling and malformed entries are dropped');
 });
 
+test('#644 keepOnFloor keeps a group of 2 to 5 distinct valid ids, in the order saved', () => {
+  const raw = good();
+  raw.players = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id, name: `Kid ${id}`, number: '', shortName: '' }));
+  raw.day.games[0].constraints.keepOnFloor = [
+    ['a', 'b', 'c'],                       // a group of three: kept
+    ['f', 'e', 'd', 'c', 'b'],             // five: kept
+    ['a', 'b', 'c', 'd', 'e', 'f'],        // six: too many
+    ['a'],                                 // one: not a group
+    ['a', 'b', 'a'],                       // a repeated id
+    ['a', 'b', 'ghost'],                   // an unknown id
+    ['a', 'b', true],                      // a flag where an id should be
+  ];
+  const c = sanitize(raw, H).teams[0].days[0].games[0].constraints;
+  assert.deepEqual(c.keepOnFloor, [['a', 'b', 'c'], ['f', 'e', 'd', 'c', 'b']]);
+});
+
 test('late is the part of out that is only running late: a subset, de-duplicated, and empty when the key is absent', () => {
   // #504: a record from before the split has no key, so every kid already out is Out (not coming)
   assert.deepEqual(sanitize(good(), H).teams[0].days[0].games[0].late, []);

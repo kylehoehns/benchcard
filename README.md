@@ -58,7 +58,7 @@ phone and can run substitutions from bench mode. The two phones are not linked
 afterward.
 
 **Rules that compose with any of them** — Plays at least and Plays at
-most, Together and Apart, One of two on, a Starting five and Starts the last
+most, Together and Apart, One of these on, a Starting five and Starts the last
 period, and two limits on stints in a row: Plays at most N in a row and
 Sits at most N in a row. Order does not use a Starting five, because the order picks who starts.
 

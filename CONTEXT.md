@@ -281,9 +281,9 @@ _In code_: `pairs` entries, `[a, b]` or `[a, b, true]` for Always
 A rule that two players are never on the floor at the same time.
 _Avoid_: avoid, keep apart, never together
 
-**One of two on**:
-A rule that at least one of two players is always on the floor.
-_Avoid_: keep on floor, never both off, always one on, one of two always on
+**One of these on**:
+A rule that at least one of a group of two to five players is always on the floor.
+_Avoid_: keep on floor, never both off, always one on, one of two always on, one of two on
 _In code_: `keepOnFloor`
 
 **Starting five**:

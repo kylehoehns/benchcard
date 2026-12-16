@@ -39,13 +39,15 @@ and Order apply no pins, so they ignore that unit. Everyone plays in adds a cost
 for each kid who misses a half or a period, and Platoon and Order do not price it.
 The choices behind both are in [full periods and plays in](../design-decisions-plays-in.md).
 
-There is a third pair relation, `keepOnFloor` -- "One of two on".
-It is worth spelling out why it is not one of the other two wearing a minus
-sign: `pairs` and `avoids` both constrain the **floor** (both on / never both
-on), and this one constrains the **bench** (never both off). A coach who wants
-a ball handler out there at all times is saying nothing about whether the other
-one is also playing, so "apart" is not its inverse. It is scored over the
-sitting set at the weight reserved for a broken minimum or cap -- effectively
+There is a third relation, `keepOnFloor` -- "One of these on", over a group of
+two to five players. It is worth spelling out why it is not one of the other two
+wearing a minus sign: `pairs` and `avoids` both constrain the **floor** (both on /
+never both on), and this one constrains the **bench** (never all of the group
+off). A coach who wants a ball handler out there at all times is saying nothing
+about whether the other one is also playing, so "apart" is not its inverse. A
+stint meets the rule when any one player in the group is on the floor; a group
+of two is the old pair rule. It is scored over the sitting set at the weight
+reserved for a broken minimum or cap -- effectively
 hard, with no soft/hard switch, because "mostly a ball handler on the floor" is
 not something a coach can act on. The cases it cannot reach are refused before
 the search (`KEEPON_UNSATISFIABLE`, `FORCED_GROUP_KEEPON`) rather than priced.
@@ -82,7 +84,7 @@ back after it drops the swaps, and not a Plays at most or Apart rule. Only the
 stints that are not pinned are solved; the pinned fives count as minutes
 already played.
 
-Apart, One of two on and Plays at most do not reshape a pinned five, and
+Apart, One of these on and Plays at most do not reshape a pinned five, and
 neither do the two in-a-row limits, which are not checked inside one. When a
 pinned five breaks one of them, the plan gets a `PIN_BREAKS_RULE` warning
 (#440) naming the kids and the rule, and the five stays. That covers Keep this

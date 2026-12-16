@@ -5,7 +5,7 @@ import { S, bareGame, withTeam, player } from './state-fixture.js';
 /* #440: a pinned overtime five that breaks one of the coach's rules says so,
    in a note on the plan. The five itself is never changed. Driven through
    `addOvertime` and `computeAll`, the way the app asks. Game: 10 players,
-   4 x 8 every 4, seed 1, Apart p1/p2, One of two on p3/p4, game on stint 8. */
+   4 x 8 every 4, seed 1, Apart p1/p2, One of these on p3/p4, game on stint 8. */
 
 const LEVELS = [3, 5, 5, 1, 1, 4, 4, 4, 2, 2];
 const roster = LEVELS.map((tier, i) => ({ ...player(`p${i}`), tier }));
@@ -33,17 +33,17 @@ function run(who, fn, caps) {
 const notes = () => S.plans[0].issues.filter(i => i.code === 'PIN_BREAKS_RULE');
 const messages = () => notes().map(i => i.message);
 
-test('strongest five that sets two Apart kids on together says so, and so for a One of two on pair both off', () => {
+test('strongest five that sets two Apart kids on together says so, and so for a One of these on pair both off', () => {
   run('strongest', () => {
     const apart = notes().find(i => i.message.includes('Apart'));
     assert.ok(apart, 'an Apart note: ' + messages().join('|'));
     assert.equal(apart.severity, 'warn');
     assert.deepEqual(sorted(apart.playerIds), ['p1', 'p2']);
     assert.ok(messages().includes('Strongest five puts p1 and p2 on together; they are set Apart.'), messages().join('|'));
-    const one = notes().find(i => i.message.includes('One of two on'));
-    assert.ok(one, 'a One of two on note');
+    const one = notes().find(i => i.message.includes('One of these on'));
+    assert.ok(one, 'a One of these on note');
     assert.deepEqual(sorted(one.playerIds), ['p3', 'p4']);
-    assert.ok(messages().includes('Strongest five leaves p3 and p4 both off; they are set One of two on.'), messages().join('|'));
+    assert.ok(messages().includes('Strongest five leaves p3 and p4 both off; they are set One of these on.'), messages().join('|'));
   });
 });
 
@@ -102,7 +102,7 @@ test('keep this five is checked too, and the note names the choice', () => {
   });
 });
 
-test('a One of two on pair where one kid is Out gives no note', () => {
+test('a One of these on pair where one kid is Out gives no note', () => {
   withTeam(roster, [game()], {}, () => {
     const g = S.state.day.games[0];
     g.out = ['p3'];
@@ -110,11 +110,11 @@ test('a One of two on pair where one kid is Out gives no note', () => {
     g.live.at = 7;
     S.computeAll();
     S.addOvertime(g, 4, 'strongest');
-    assert.ok(!messages().some(m => m.includes('One of two on')), messages().join('|'));
+    assert.ok(!messages().some(m => m.includes('One of these on')), messages().join('|'));
   });
 });
 
-test('the Keep this five label shows on an Apart or One of two on note', () => {
+test('the Keep this five label shows on an Apart or One of these on note', () => {
   withTeam(roster, [game({})], {}, () => {
     const g = S.state.day.games[0];
     S.computeAll();
@@ -127,7 +127,7 @@ test('the Keep this five label shows on an Apart or One of two on note', () => {
     g.constraints.keepOnFloor = [['p0', 'p1']];
     S.computeAll();
     assert.ok(messages().includes('Keep this five puts p2 and p3 on together; they are set Apart.'), messages().join('|'));
-    assert.ok(messages().includes('Keep this five leaves p0 and p1 both off; they are set One of two on.'), messages().join('|'));
+    assert.ok(messages().includes('Keep this five leaves p0 and p1 both off; they are set One of these on.'), messages().join('|'));
   });
 });
 
@@ -141,4 +141,18 @@ test('a hand swap that takes the capped kid off the pinned stint clears the cap 
     S.computeAll();
     assert.ok(!messages().some(m => m.includes('Plays at most')), messages().join('|'));
   }, { p1: 16 });
+});
+
+test('a pinned five that leaves a group of three all off says "all off"', () => {
+  withTeam(roster, [game({})], {}, () => {
+    const g = S.state.day.games[0];
+    S.computeAll();
+    g.live.at = 6;
+    S.computeAll();
+    S.addOvertime(g, 4, 'keep');
+    assert.deepEqual(sorted(g.overtime[0].five), ['p2', 'p3', 'p5', 'p7', 'p8'], 'the premise: the kept five');
+    g.constraints.keepOnFloor = [['p0', 'p1', 'p4']];
+    S.computeAll();
+    assert.ok(messages().includes('Keep this five leaves p0, p1 and p4 all off; they are set One of these on.'), messages().join('|'));
+  });
 });
