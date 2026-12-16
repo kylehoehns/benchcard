@@ -361,6 +361,18 @@ function closersEditor(g) {
   return wrap;
 }
 
+/* The rebuild empties the sheet, so put its scroll back and refocus `target()`
+   (found again after the rebuild), without scrolling (#645). */
+function keepPlace(rebuild, target, reveal) {
+  const body = document.getElementById('sheetPlanBody');
+  const top = body.scrollTop;
+  rebuild();
+  body.scrollTop = top;
+  const t = target?.();
+  t?.focus({ preventScroll: true });
+  if (reveal) t?.scrollIntoView({ block: 'nearest' });
+}
+
 function platoonEditor(g) {
   const c = g.constraints;
   const wrap = el('div');
@@ -375,7 +387,8 @@ function platoonEditor(g) {
     grp.append(pickFive(unit, (id, on) => {
       c.units[i] = on ? [...c.units[i], id] : c.units[i].filter(x => x !== id);
       mine('unitsBuilt');
-      renderStrategy(); edit('units');
+      keepPlace(() => { renderStrategy(); edit('units'); }, () =>
+        document.querySelectorAll('#stratbody .pick')[i].querySelector(`[data-id="${id}"]`));
     }, { title: 'On the floor', taken }));
     if (c.units.length > 1) {
       // A `.prow` whose whole visible text says which unit it removes --
@@ -394,7 +407,12 @@ function platoonEditor(g) {
   const add = el('button', 'prow');
   add.type = 'button';
   add.append(icon('plus', { size: '1rem', cls: 'prow-icon' }), el('span', 'prow-t', 'Add group'));
-  add.onclick = () => { c.units.push([]); mine('unitsBuilt'); renderStrategy(); edit('unitCount'); };
+  add.id = 'addUnit';
+  add.onclick = () => {
+    c.units.push([]); mine('unitsBuilt');
+    // the new group is drawn above this button: keep the place, but keep the button in view
+    keepPlace(() => edit('unitCount'), () => document.getElementById('addUnit'), true);
+  };
   wrap.append(add);
   if (g.unitsBuilt) {
     wrap.append(el('p', 'pgrp-f', c.units.length > 1 && levelsDiffer(c.units.flat())
@@ -549,7 +567,8 @@ function moveInOrder(id, dir) {
 // returns, or it retires the toast this call just raised (same warning above
 // `showUndo` in rules.js).
 function removeUnitFlow(i) {
-  undoable(`Removed group ${i + 1}.`,
+  // the Undo toast sits in the sheet and makes it taller, so keep the place after it is up
+  keepPlace(() => undoable(`Removed group ${i + 1}.`,
     () => { const g = game(); g.constraints.units.splice(i, 1); delete g.unitsBuilt; },
-    () => { renderStrategy(); edit('unitCount'); });
+    () => keepPlace(() => edit('unitCount'))));
 }

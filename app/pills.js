@@ -43,6 +43,7 @@ export function pickFive(selected, onToggle, opts = {}) {
     b.type = 'button';
     b.style.setProperty('--c', colorOf(id));
     b.setAttribute('aria-pressed', String(on));
+    b.dataset.id = id;
     const full = byId(id)?.name || id;
     // Named explicitly, like the squad pills: the initials/number is content,
     // and the full name is the clearer accessible name than the on-court one.
